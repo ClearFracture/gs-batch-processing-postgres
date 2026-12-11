@@ -9,11 +9,11 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.infrastructure.item.database.JdbcBatchItemWriter;
 import org.springframework.batch.infrastructure.item.database.builder.JdbcBatchItemWriterBuilder;
-import org.springframework.batch.infrastructure.item.file.FlatFileItemReader;
-import org.springframework.batch.infrastructure.item.file.builder.FlatFileItemReaderBuilder;
+import org.springframework.batch.infrastructure.item.database.JdbcCursorItemReader;
+import org.springframework.batch.infrastructure.item.database.builder.JdbcCursorItemReaderBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.DataClassRowMapper;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 @Configuration
@@ -21,13 +21,12 @@ public class BatchConfiguration {
 
 	// tag::readerwriterprocessor[]
 	@Bean
-	public FlatFileItemReader<Person> reader() {
-		return new FlatFileItemReaderBuilder<Person>()
+	public JdbcCursorItemReader<Person> reader(DataSource dataSource) {
+		return new JdbcCursorItemReaderBuilder<Person>()
 			.name("personItemReader")
-			.resource(new ClassPathResource("sample-data.csv"))
-			.delimited()
-			.names("firstName", "lastName")
-			.targetType(Person.class)
+			.dataSource(dataSource)
+			.sql("SELECT first_name, last_name FROM public.bench_oga2_people_raw")
+			.rowMapper(new DataClassRowMapper<>(Person.class))
 			.build();
 	}
 
@@ -39,7 +38,7 @@ public class BatchConfiguration {
 	@Bean
 	public JdbcBatchItemWriter<Person> writer(DataSource dataSource) {
 		return new JdbcBatchItemWriterBuilder<Person>()
-			.sql("INSERT INTO people (first_name, last_name) VALUES (:firstName, :lastName)")
+			.sql("INSERT INTO public.bench_oga2_people (first_name, last_name) VALUES (:firstName, :lastName)")
 			.dataSource(dataSource)
 			.beanMapped()
 			.build();
@@ -57,7 +56,7 @@ public class BatchConfiguration {
 
 	@Bean
 	public Step step1(JobRepository jobRepository, DataSourceTransactionManager transactionManager,
-					  FlatFileItemReader<Person> reader, PersonItemProcessor processor, JdbcBatchItemWriter<Person> writer) {
+					  JdbcCursorItemReader<Person> reader, PersonItemProcessor processor, JdbcBatchItemWriter<Person> writer) {
 		return new StepBuilder(jobRepository)
 			.<Person, Person>chunk(3)
             .transactionManager(transactionManager)

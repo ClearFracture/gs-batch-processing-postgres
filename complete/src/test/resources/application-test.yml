@@ -2,3 +2,7 @@ spring:
   batch:
     job:
       enabled: false
+  datasource:
+    url: jdbc:hsqldb:mem:testdb
+    username: sa
+    password: ""
